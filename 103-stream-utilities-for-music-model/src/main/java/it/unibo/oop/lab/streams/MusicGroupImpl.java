@@ -7,6 +7,7 @@ import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
+import java.util.function.Predicate;
 import java.util.stream.Stream;
 
 /**
@@ -32,42 +33,62 @@ public final class MusicGroupImpl implements MusicGroup {
 
     @Override
     public Stream<String> orderedSongNames() {
-        return null;
+        return songs.stream().map(x -> x.getSongName()).sorted();
     }
 
     @Override
     public Stream<String> albumNames() {
-        return null;
+        return albums.keySet().stream().sorted();
     }
 
     @Override
     public Stream<String> albumInYear(final int year) {
-        return null;
+        return albums
+                .entrySet().stream()
+                .filter(x -> x.getValue().equals(year))
+                .map(y -> y.getKey());
     }
+
+    private int countCondition(Predicate <? super Song> predicate) {
+        return songs.stream()
+                .filter(predicate)
+                .mapToInt(x -> 1).sum();
+    }
+
+    private Predicate<Song> matchesAlbum(final String albumName) {
+        return x -> Objects.equals(x.getAlbumName(), Optional.of(albumName));
+    } 
 
     @Override
     public int countSongs(final String albumName) {
-        return -1;
+        return countCondition(matchesAlbum(albumName));
     }
 
     @Override
     public int countSongsInNoAlbum() {
-        return -1;
+        return countCondition(x -> x.getAlbumName().isEmpty());
     }
 
     @Override
     public OptionalDouble averageDurationOfSongs(final String albumName) {
-        return OptionalDouble.empty();
+        return songs.stream()
+                .filter(matchesAlbum(albumName))
+                .mapToDouble(x -> x.getDuration()).average();
     }
 
     @Override
     public Optional<String> longestSong() {
-        return Optional.empty();
+        return Optional.ofNullable(songs.stream()
+                .max((x,y) -> Double.compare(x.getDuration(), y.getDuration()))
+                .get().getSongName());
     }
 
     @Override
     public Optional<String> longestAlbum() {
-        return Optional.empty();
+        return albums.keySet().stream()
+            .max((first, second) -> Double.compare(
+                countSongs(first) * averageDurationOfSongs(first).orElse(0.0),
+                countSongs(second) * averageDurationOfSongs(second).orElse(0.0)));
     }
 
     private static final class Song {
