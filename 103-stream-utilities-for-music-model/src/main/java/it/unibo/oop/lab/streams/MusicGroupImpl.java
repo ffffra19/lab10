@@ -1,13 +1,17 @@
 package it.unibo.oop.lab.streams;
 
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
+import java.util.Map.Entry;
 import java.util.Objects;
 import java.util.Optional;
 import java.util.OptionalDouble;
 import java.util.Set;
 import java.util.function.Predicate;
+import java.util.stream.Collector;
+import java.util.stream.Collectors;
 import java.util.stream.Stream;
 
 /**
@@ -78,17 +82,19 @@ public final class MusicGroupImpl implements MusicGroup {
 
     @Override
     public Optional<String> longestSong() {
-        return Optional.ofNullable(songs.stream()
-                .max((x,y) -> Double.compare(x.getDuration(), y.getDuration()))
-                .get().getSongName());
+        return songs.stream()
+                .max(Comparator.comparingDouble(Song::getDuration))
+                .map(Song::getSongName);
     }
 
     @Override
     public Optional<String> longestAlbum() {
-        return albums.keySet().stream()
-            .max((first, second) -> Double.compare(
-                countSongs(first) * averageDurationOfSongs(first).orElse(0.0),
-                countSongs(second) * averageDurationOfSongs(second).orElse(0.0)));
+        return this.songs.stream()
+                .filter(x -> x.getAlbumName().isPresent())
+                .collect(Collectors.groupingBy(Song::getAlbumName, Collectors.summingDouble(Song::getDuration)))
+                .entrySet().stream()
+                .max(Comparator.comparingDouble(Entry::getValue))
+                .flatMap(Entry::getKey);
     }
 
     private static final class Song {
